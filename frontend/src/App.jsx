@@ -1,5 +1,6 @@
 import {useState, useEffect} from "react";
 import {ArrowRightLeft, ArrowDownUp, Globe, Radar, Zap, ShieldCheck, ChevronDown} from "lucide-react";
+import CookieConsentModal from "./components/CookieConsentModal.tsx";
 
 const browsers = [
     {name: "Chrome", href: "#install"},
@@ -426,7 +427,7 @@ export function App() {
                     </div>
                 </section>
             </main>
-
+            <CookieConsentModal/>
             <footer className="border-t border-border py-8 text-center text-sm text-muted-foreground">
                 © {new Date().getFullYear()} Real-time Currency Converter Extension
             </footer>
