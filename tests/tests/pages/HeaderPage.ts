@@ -1,29 +1,41 @@
-import {expect, Locator, Page} from "@playwright/test";
+import {Locator, Page} from "@playwright/test";
 
 export class HeaderPage {
     readonly page: Page;
-    readonly getCurrencyConverterLink: Locator;
-    readonly getFeaturesLink: Locator;
-    readonly getHowItWorksLink: Locator;
-    readonly getFAQLink: Locator;
-    readonly getAddToBrowserLink: Locator;
+    readonly header: Locator;
+    readonly brand: Locator;
+    readonly brandIcon: Locator;
+    readonly nav: Locator;
+    readonly navLinks: Locator;
+    readonly featuresLink: Locator;
+    readonly howLink: Locator;
+    readonly faqLink: Locator;
+    readonly ctaButton: Locator;
 
 
     constructor(page: Page) {
-        this.page = page;
-        this.getCurrencyConverterLink = page.locator('a', {hasText: 'Currency Converter'});
-        this.getFeaturesLink = page.getByRole('link', {name: 'Features'});
-        this.getHowItWorksLink = page.getByRole('link', {name: 'How it works'});
-        this.getFAQLink = page.getByRole('link', {name: 'FAQ'});
-        this.getAddToBrowserLink = page.getByRole('link', {name: 'Add to browser'});
+        this.header = page.locator('header');
+        this.brand = this.header.getByRole('link', {name: 'Currency Converter', exact: true});
+        this.brandIcon = this.brand.locator('svg.lucide-arrow-right-left');
+
+        this.nav = this.header.getByRole('navigation');
+        this.navLinks = this.nav.getByRole('link');
+        this.featuresLink = this.nav.getByRole('link', {name: 'Features', exact: true});
+        this.howLink = this.nav.getByRole('link', {name: 'How it works', exact: true});
+        this.faqLink = this.nav.getByRole('link', {name: 'FAQ', exact: true});
+
+        this.ctaButton = this.header.getByRole('link', {name: 'Add to browser', exact: true});
     }
 
     async goto() {
         await this.page.goto('/');
     }
 
-    async checkCurrencyConverterButton() {
-        await expect(this.getCurrencyConverterLink).toBeVisible();
-        await this.getCurrencyConverterLink.first().click();
+    async scrollDown(pixels = 2000) {
+        await this.page.evaluate((y) => window.scrollTo(0, y), pixels);
+    }
+
+    async scrollY(): Promise<number> {
+        return this.page.evaluate(() => window.scrollY);
     }
 }
