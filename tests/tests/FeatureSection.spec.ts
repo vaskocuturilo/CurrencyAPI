@@ -8,15 +8,14 @@ const convertsInPlaceText = "Amounts update right where they appear on the page,
 const lightweightAndPrivateText = "Tiny browser footprint. Detection and conversion run locally so your browsing stays on your device."
 
 test.describe('Badges section', () => {
+    let featuresSection: FeaturesSection
 
     test.beforeEach(async ({page}) => {
         const featuresSection = new FeaturesSection(page);
         await featuresSection.goto()
     });
 
-    test('Check Features Section', async ({page}) => {
-        const featuresSection = new FeaturesSection(page);
-
+    test('Check Features Section', async () => {
         await expect(featuresSection.titleFeatureSection).toBeVisible()
         await expect(featuresSection.automaticDetection).toContainText(automaticDetectionText)
         await expect(featuresSection.liveExchangeRates).toContainText(liveExchangeRatesText)

@@ -1,10 +1,10 @@
-import { expect, test } from '@playwright/test';
-import { PreviewSection } from './pages/PreviewSection';
+import {expect, test} from '@playwright/test';
+import {PreviewSection} from './pages/PreviewSection';
 
 test.describe('Live currency converter preview', () => {
     let preview: PreviewSection;
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({page}) => {
         preview = new PreviewSection(page);
         await preview.goto();
         await expect(preview.previewForm).toBeVisible();
@@ -12,8 +12,8 @@ test.describe('Live currency converter preview', () => {
 
     test('shows the heading, labels and default values', async () => {
         await expect(preview.heading).toBeVisible();
-        await expect(preview.previewForm.getByText('You add:', { exact: true })).toBeVisible();
-        await expect(preview.previewForm.getByText('Rate:', { exact: true })).toBeVisible();
+        await expect(preview.previewForm.getByText('You add:', {exact: true})).toBeVisible();
+        await expect(preview.previewForm.getByText('Rate:', {exact: true})).toBeVisible();
         await expect(preview.amountInput).toHaveValue('100.00');
         await expect(preview.convertedAmount).toHaveText('92.19');
     });
@@ -48,7 +48,6 @@ test.describe('Live currency converter preview', () => {
     });
 
     test('changing the amount updates the converted value', async () => {
-        // Assumes the conversion runs on input at the 0.9219 rate shown in the UI
         await preview.amountInput.fill('200');
         await expect(preview.convertedAmount).toHaveText('184.38');
     });

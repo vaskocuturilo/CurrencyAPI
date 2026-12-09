@@ -3,15 +3,13 @@ import {HowSection} from "./pages/HowSection";
 
 
 test.describe('How section', () => {
-
+    let howSection: HowSection
     test.beforeEach(async ({page}) => {
         const howSection = new HowSection(page);
         await howSection.goto()
     });
 
-    test('Check Features Section', async ({page}) => {
-        const howSection = new HowSection(page);
-
+    test('Check Features Section', async () => {
         await expect(howSection.titleHowSection).toBeVisible()
         await expect(howSection.numberOneHowSection.locator('p')).toHaveText('Install the extension in Google Chrome, Firefox, or Edge.')
         await expect(howSection.numberTwoHowSection.locator('p')).toHaveText('Pick your preferred local currency.')
