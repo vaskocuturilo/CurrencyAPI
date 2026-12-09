@@ -27,7 +27,10 @@ const currencies = [
     {symbol: "R", code: "ZAR", rateFromUSD: 17.92},
 ];
 
-const fallbackRates = Object.fromEntries(currencies.map((c) => [c.code, c.rateFromUSD]));
+const eurAnchor = currencies.find((c) => c.code === "EUR")?.rateFromUSD ?? 1;
+const fallbackRatesFromEUR = Object.fromEntries(
+    currencies.map((c) => [c.code, c.rateFromUSD / eurAnchor])
+);
 
 const features = [
     {
@@ -105,9 +108,9 @@ function CurrencyTicker() {
             >
                 {repeated.map((c, idx) => (
                     <span key={`${c.code}-${idx}`} className="flex items-center gap-2">
-            <span className="font-semibold text-[var(--brass)]">{c.symbol}</span>
-            <span className="tracking-widest">{c.code}</span>
-          </span>
+                        <span className="font-semibold text-[var(--brass)]">{c.symbol}</span>
+                        <span className="tracking-widest">{c.code}</span>
+                    </span>
                 ))}
             </div>
         </div>
@@ -119,30 +122,49 @@ function HeroPreviewCard() {
     const [fromCurrency, setFromCurrency] = useState("USD");
     const [toCurrency, setToCurrency] = useState("EUR");
     const [rotation, setRotation] = useState(0);
-    const [rates, setRates] = useState(fallbackRates);
+    const [ratesFromEUR, setRatesFromEUR] = useState(fallbackRatesFromEUR);
     const [isLive, setIsLive] = useState(false);
 
     useEffect(() => {
         let active = true;
-        fetch("https://open.er-api.com/v6/latest/USD")
+
+        fetch("https://api.frankfurter.dev/v2/rates")
             .then((res) => (res.ok ? res.json() : Promise.reject()))
-            .then((data) => {
-                if (active && data && data.rates) {
-                    setRates((prev) => ({...prev, ...data.rates}));
-                    setIsLive(true);
+            .then((rows) => {
+                if (!active || !Array.isArray(rows)) return;
+
+                const nextRates = {EUR: 1};
+                for (const item of rows) {
+                    if (
+                        item &&
+                        typeof item.quote === "string" &&
+                        typeof item.rate === "number" &&
+                        Number.isFinite(item.rate) &&
+                        item.rate > 0
+                    ) {
+                        const base = typeof item.base === "string" ? item.base.toUpperCase() : "EUR";
+                        // Normalize to EUR if the endpoint ever returns a different base
+                        if (base === "EUR") {
+                            nextRates[item.quote.toUpperCase()] = item.rate;
+                        }
+                    }
                 }
+
+                setRatesFromEUR((prev) => ({...prev, ...nextRates}));
+                setIsLive(true);
             })
             .catch(() => {
-                // Keep built-in fallback rates if offline
+                // Keep built-in fallback rates if offline or request fails
             });
+
         return () => {
             active = false;
         };
     }, []);
 
     const numericAmount = Number.parseFloat(amount.replace(",", "."));
-    const fromRate = rates[fromCurrency] || 1;
-    const toRate = rates[toCurrency] || 1;
+    const fromRate = ratesFromEUR[fromCurrency] ?? 1;
+    const toRate = ratesFromEUR[toCurrency] ?? 1;
     const exchangeRate = toRate / fromRate;
 
     const isZeroDecimal = toCurrency === "JPY" || toCurrency === "KRW";
@@ -173,21 +195,22 @@ function HeroPreviewCard() {
             style={{background: "var(--ink)", color: "var(--paper)"}}
         >
             <div className="flex items-center justify-between">
-        <span
-            className="text-xs uppercase tracking-[0.2em] text-[var(--paper)]/50"
-            style={{fontFamily: "var(--font-mono)"}}
-        >
-          Live Converter
-        </span>
+                <span
+                    className="text-xs uppercase tracking-[0.2em] text-[var(--paper)]/50"
+                    style={{fontFamily: "var(--font-mono)"}}
+                >
+                    Live Converter
+                </span>
                 <span className="flex items-center gap-2" aria-hidden="true">
-          <span className="size-2 rounded-full bg-[var(--paper)]/20"/>
-          <span className="size-2 rounded-full bg-[var(--paper)]/20"/>
-          <span className="size-2 rounded-full bg-[var(--brass)]"/>
-        </span>
+                    <span className="size-2 rounded-full bg-[var(--paper)]/20"/>
+                    <span className="size-2 rounded-full bg-[var(--paper)]/20"/>
+                    <span className="size-2 rounded-full bg-[var(--brass)]"/>
+                </span>
             </div>
 
             <div
-                className="mt-5 rounded-2xl bg-[var(--paper)]/[0.06] px-5 py-4 focus-within:ring-1 focus-within:ring-[var(--brass)]">
+                className="mt-5 rounded-2xl bg-[var(--paper)]/[0.06] px-5 py-4 focus-within:ring-1 focus-within:ring-[var(--brass)]"
+            >
                 <label htmlFor="send-amount" className="block text-xs text-[var(--paper)]/50">
                     You add:
                 </label>
@@ -235,14 +258,14 @@ function HeroPreviewCard() {
             <div className="mt-5 rounded-2xl bg-[var(--paper)]/[0.06] px-5 py-4">
                 <div className="text-xs text-[var(--paper)]/50">Rate:</div>
                 <div className="mt-1 flex items-center justify-between gap-4">
-          <span
-              className={`truncate text-3xl font-medium tabular-nums ${
-                  convertedDisplay === "—" ? "text-[var(--paper)]/40" : "text-[var(--paper)]"
-              }`}
-              style={{fontFamily: "var(--font-mono)"}}
-          >
-            {convertedDisplay}
-          </span>
+                    <span
+                        className={`truncate text-3xl font-medium tabular-nums ${
+                            convertedDisplay === "—" ? "text-[var(--paper)]/40" : "text-[var(--paper)]"
+                        }`}
+                        style={{fontFamily: "var(--font-mono)"}}
+                    >
+                        {convertedDisplay}
+                    </span>
                     <select
                         aria-label="To currency"
                         value={toCurrency}
@@ -263,17 +286,17 @@ function HeroPreviewCard() {
                 className="mt-6 flex items-center justify-between rounded-xl border border-dashed border-[var(--paper)]/20 px-4 py-3 text-xs text-[var(--paper)]/70"
                 style={{fontFamily: "var(--font-mono)"}}
             >
-        <span>
-          1 {fromCurrency} = {exchangeRate.toFixed(4)} {toCurrency}
-        </span>
+                <span>
+                    1 {fromCurrency} = {exchangeRate.toFixed(4)} {toCurrency}
+                </span>
                 <span className="flex items-center gap-1.5 text-[var(--paper)]/50">
-          <span
-              className={`size-1.5 rounded-full ${
-                  isLive ? "bg-emerald-400" : "bg-[var(--brass)]"
-              }`}
-          />
+                    <span
+                        className={`size-1.5 rounded-full ${
+                            isLive ? "bg-emerald-400" : "bg-[var(--brass)]"
+                        }`}
+                    />
                     {isLive ? "Live rate" : "Market rate"}
-        </span>
+                </span>
             </div>
             <CurrencyTicker/>
         </div>
@@ -285,9 +308,9 @@ export function App() {
         <div className="min-h-screen font-sans">
             <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
                 <a href="#" className="flex items-center gap-2.5 font-display text-lg font-bold">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-            <ArrowRightLeft size={18}/>
-          </span>
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary text-primary-foreground">
+                        <ArrowRightLeft size={18}/>
+                    </span>
                     Currency Converter
                 </a>
                 <nav className="hidden gap-8 text-sm font-medium text-muted-foreground md:flex">
@@ -332,7 +355,6 @@ export function App() {
                     <HeroPreviewCard/>
                 </section>
 
-
                 <section id="features" className="mx-auto max-w-6xl px-6 py-16">
                     <h2 className="font-display text-3xl font-bold tracking-tight md:text-4xl">
                         Built for effortless browsing
@@ -365,9 +387,9 @@ export function App() {
                                 "Browse normally — prices convert automatically in place.",
                             ].map((s, i) => (
                                 <li key={s} className="rounded-2xl bg-white/5 p-6 backdrop-blur-xs">
-                  <span className="font-display text-5xl font-extrabold text-accent">
-                    0{i + 1}
-                  </span>
+                                    <span className="font-display text-5xl font-extrabold text-accent">
+                                        0{i + 1}
+                                    </span>
                                     <p className="mt-4 text-lg leading-snug">{s}</p>
                                 </li>
                             ))}
@@ -385,9 +407,9 @@ export function App() {
                                 key={b.name}
                                 className="flex items-center gap-2 rounded-full border border-border bg-card px-6 py-2.5 font-display font-semibold shadow-2xs"
                             >
-                <Globe size={16} className="text-primary"/>
+                                <Globe size={16} className="text-primary"/>
                                 {b.name}
-              </span>
+                            </span>
                         ))}
                     </div>
                 </section>
