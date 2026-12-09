@@ -7,13 +7,14 @@ const OG_DESCRIPTION =
     'Every price, in your currency.';
 
 test.describe('Document head', () => {
+    let middlePartPage: MiddlePartPage
+
     test.beforeEach(async ({page}) => {
-        const middlePartPage = new MiddlePartPage(page)
+        middlePartPage = new MiddlePartPage(page)
         await middlePartPage.goto()
     });
 
-    test('has the expected meta description', async ({page}) => {
-        const middlePartPage = new MiddlePartPage(page)
+    test('has the expected meta description', async () => {
         await expect(middlePartPage.descriptionText).toHaveText(DESCRIPTION)
         await expect(middlePartPage.ogDescriptionText).toHaveText(OG_DESCRIPTION)
     });

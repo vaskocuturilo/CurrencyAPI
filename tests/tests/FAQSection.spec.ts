@@ -2,22 +2,21 @@ import {expect, test} from "@playwright/test";
 import {FAQSection} from "./pages/FAQSection";
 
 test.describe('FAQ section', () => {
+    let faqSection: FAQSection
 
     test.beforeEach(async ({page}) => {
-        const faqSection = new FAQSection(page);
+        faqSection = new FAQSection(page);
         await faqSection.goto()
     });
 
-    test('shows the heading', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('shows the heading', async () => {
         await expect(faqSection.getFAQSection.getByRole('heading', {
             level: 2,
             name: 'Frequently asked questions'
         })).toBeVisible();
     });
 
-    test('lists all five questions in order', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('lists all five questions in order', async () => {
         const questions = faqSection.getFAQSection.locator('summary > span');
 
         await expect(questions).toHaveCount(5);
@@ -30,8 +29,7 @@ test.describe('FAQ section', () => {
         ]);
     });
 
-    test('answers are collapsed by default', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('answers are collapsed by default', async () => {
         const items = faqSection.getFAQSection.locator('details');
 
         await expect(items).toHaveCount(5);
@@ -41,8 +39,7 @@ test.describe('FAQ section', () => {
         }
     });
 
-    test('clicking a question expands its answer', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('clicking a question expands its answer', async () => {
         const first = faqSection.getFAQSection.locator('details').nth(0);
         const summary = first.locator('summary');
 
@@ -55,8 +52,7 @@ test.describe('FAQ section', () => {
         );
     });
 
-    test('clicking an open question collapses it again', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('clicking an open question collapses it again', async () => {
         const first = faqSection.getFAQSection.locator('details').nth(0);
         const summary = first.locator('summary');
 
@@ -68,8 +64,7 @@ test.describe('FAQ section', () => {
         await expect(first.locator('p')).toBeHidden();
     });
 
-    test('opening one question leaves the others collapsed', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('opening one question leaves the others collapsed', async () => {
         const items = faqSection.getFAQSection.locator('details');
 
         await items.nth(1).locator('summary').click();
@@ -80,8 +75,7 @@ test.describe('FAQ section', () => {
         }
     });
 
-    test('each question shows the matching answer', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('each question shows the matching answer', async () => {
         const items = faqSection.getFAQSection.locator('details');
 
         await items.nth(4).locator('summary').click();
@@ -90,8 +84,7 @@ test.describe('FAQ section', () => {
         );
     });
 
-    test('chevron rotates when a question is open', async ({page}) => {
-        const faqSection = new FAQSection(page);
+    test('chevron rotates when a question is open', async () => {
         const first = faqSection.getFAQSection.locator('details').nth(0);
         const chevron = first.locator('summary svg');
 
@@ -104,7 +97,6 @@ test.describe('FAQ section', () => {
     });
 
     test('keyboard users can toggle a question with Enter', async ({page}) => {
-        const faqSection = new FAQSection(page);
         const first = faqSection.getFAQSection.locator('details').nth(0);
         const summary = first.locator('summary');
 
