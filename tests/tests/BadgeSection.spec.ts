@@ -9,10 +9,31 @@ test.describe('Badges section', () => {
         await badgesSection.goto()
     });
 
-    test('Checks badges', async () => {
-        await expect(badgesSection.getBadge).toHaveText("Add to Chrome")
-        await expect(badgesSection.getBadge).toHaveText("Add to Firefox")
-        await expect(badgesSection.getBadge).toHaveText("Add to Edge")
+    test('On the main shows the three badges in order', async () => {
+        await expect(badgesSection.badges).toHaveCount(3)
 
+        await expect(badgesSection.badges).toHaveText([
+            'Add to Chrome',
+            'Add to Firefox',
+            'Add to Edge',
+        ]);
     });
+
+    test('Check visible for all badges on the main page', async () => {
+        const count = await badgesSection.badges.count()
+
+        for (let i = 0; i < count; i++) {
+            await expect(badgesSection.badges.nth(i)).toBeVisible()
+        }
+    });
+
+    test('The badge contains install section', async () => {
+        const count = await badgesSection.badges.count()
+
+        for (let i = 0; i < count; i++) {
+            await expect(badgesSection.badges.nth(i)).toHaveAttribute("href", "#install")
+        }
+    });
+
+
 });

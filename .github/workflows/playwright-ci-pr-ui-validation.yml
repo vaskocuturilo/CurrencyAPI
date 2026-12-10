@@ -8,12 +8,11 @@ on:
 
 jobs:
   playwright:
-    timeout-minutes: 60
+    timeout-minutes: 10
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./tests
+    env:
+      BASE_URL: ${{ vars.BASE_URL || 'http://localhost:8080' }}
 
     steps:
       - name: Checkout repository
@@ -21,18 +20,23 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
-      - name: Checkout node
-        uses: actions/setup-node@v6.0.0
+      - name: Set up Node ｡🇯‌🇸‌
+        uses: actions/setup-node@v6
         with:
           node-version: lts/*
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
 
       - name: Install dependencies 💻
-        run: npm clean-install --force
+        working-directory: ./tests
+        run: npm ci
 
       - name: Install Playwright 🎭 and Browsers 👨‍💻
+        working-directory: ./tests
         run: npx playwright install --with-deps
 
       - name: Run Playwright tests 🌍
+        working-directory: ./tests
         run: npx playwright test
 
       - name: Upload Playwright test results 🧐
