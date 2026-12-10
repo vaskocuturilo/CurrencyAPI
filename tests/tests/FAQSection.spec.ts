@@ -86,14 +86,33 @@ test.describe('FAQ section', () => {
 
     test('chevron rotates when a question is open', async () => {
         const first = faqSection.getFAQSection.locator('details').nth(0);
+        const summary = first.locator('summary');
         const chevron = first.locator('summary svg');
 
-        const transformClosed = await chevron.evaluate((el) => getComputedStyle(el).transform);
+        const getRotation = () =>
+            chevron.evaluate((el) => {
+                const style = getComputedStyle(el);
+                return `${style.rotate} | ${style.transform}`;
+            });
+
+        const rotationClosed = await getRotation();
+
+        await summary.click();
+        await expect(first).toHaveAttribute('open', '');
+
+        await expect.poll(getRotation, {timeout: 2000}).not.toBe(rotationClosed);
+    });
+
+    test('chevron rotates 180 degrees when a question is open', async () => {
+        const first = faqSection.getFAQSection.locator('details').nth(0);
+        const chevron = first.locator('summary svg');
+
+        await expect.poll(() => chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('none');
 
         await first.locator('summary').click();
         await expect(first).toHaveAttribute('open', '');
 
-        await expect.poll(() => chevron.evaluate((el) => getComputedStyle(el).transform)).not.toBe(transformClosed);
+        await expect.poll(() => chevron.evaluate((el) => getComputedStyle(el).rotate)).toBe('180deg');
     });
 
     test('keyboard users can toggle a question with Enter', async ({page}) => {

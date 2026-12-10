@@ -1,6 +1,9 @@
 import {useState, useEffect} from "react";
 import {ArrowRightLeft, ArrowDownUp, Globe, Radar, Zap, ShieldCheck, ChevronDown} from "lucide-react";
-import CookieConsentModal from "./components/CookieConsentModal.tsx";
+import CookieConsentModal from "./components/CookieConsentModal.jsx";
+
+const BASE_URL = (import.meta.env.VITE_BASE_URL ?? "").replace(/\/+$/, "");
+const CURRENCIES_ENDPOINT = `${BASE_URL}/api/v1/currencies`;
 
 const browsers = [
     {name: "Chrome", href: "#install"},
@@ -128,7 +131,7 @@ function HeroPreviewCard() {
     useEffect(() => {
         let active = true;
 
-        fetch("https://api.frankfurter.dev/v2/rates")
+        fetch(CURRENCIES_ENDPOINT)
             .then((res) => (res.ok ? res.json() : Promise.reject()))
             .then((rows) => {
                 if (!active || !Array.isArray(rows)) return;
@@ -150,8 +153,10 @@ function HeroPreviewCard() {
                     }
                 }
 
-                setRatesFromEUR((prev) => ({...prev, ...nextRates}));
-                setIsLive(true);
+                if (Object.keys(nextRates).length > 1) {
+                    setRatesFromEUR((prev) => ({...prev, ...nextRates}));
+                    setIsLive(true);
+                }
             })
             .catch(() => {
                 // Keep built-in fallback rates if offline or request fails
