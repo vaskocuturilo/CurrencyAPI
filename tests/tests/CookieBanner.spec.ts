@@ -47,7 +47,7 @@ test.describe('Cookie banner', () => {
 
         test('button shows a hover state', async () => {
             await banner.acceptButton.hover();
-            await expect(banner.acceptButton).toHaveClass(/hover:bg-blue-700/);
+            await expect(banner.acceptButton).toHaveClass(/hover:opacity-90/);
         });
     });
 
