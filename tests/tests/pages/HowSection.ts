@@ -1,27 +1,29 @@
-import {Locator, Page} from "@playwright/test";
+import {Locator, Page} from '@playwright/test';
 
 export class HowSection {
     readonly page: Page;
+    readonly section: Locator;
     readonly titleHowSection: Locator;
+    readonly steps: Locator;
     readonly numberOneHowSection: Locator;
     readonly numberTwoHowSection: Locator;
     readonly numberThreeHowSection: Locator;
 
-
     constructor(page: Page) {
         this.page = page;
-        this.titleHowSection = page.getByRole('heading', {name: 'Built for effortless browsing'});
-        this.numberOneHowSection = page.locator('li', {
-            has: page.getByText('Install the extension in Google Chrome, Firefox, or Edge.'),
+
+        this.section = page.locator('section#how');
+        this.titleHowSection = this.section.getByRole('heading', {
+            level: 2,
+            name: 'Up and running in seconds',
+            exact: true,
         });
 
-        this.numberTwoHowSection = page.locator('li', {
-            has: page.getByText('Pick your preferred local currency.'),
-        });
+        this.steps = this.section.locator('ol > li');
 
-        this.numberThreeHowSection = page.locator('li', {
-            has: page.getByText('Browse normally — prices convert automatically in place.'),
-        });
+        this.numberOneHowSection = this.steps.nth(0);
+        this.numberTwoHowSection = this.steps.nth(1);
+        this.numberThreeHowSection = this.steps.nth(2);
     }
 
     async goto() {
