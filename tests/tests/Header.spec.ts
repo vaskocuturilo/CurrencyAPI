@@ -1,12 +1,15 @@
-import {test, expect} from '@playwright/test';
-import {HeaderPage} from "./pages/HeaderPage";
+import {expect, test, Locator} from '@playwright/test';
+import {HeaderPage} from './pages/HeaderPage';
 
 const TOLERANCE_PX = 2;
+
+const computedStyle = (locator: Locator, property: string) =>
+    locator.evaluate((el, prop) => getComputedStyle(el).getPropertyValue(prop), property);
 
 test.describe('Header', () => {
     let header: HeaderPage;
 
-    test.beforeEach(async ({ page }) => {
+    test.beforeEach(async ({page}) => {
         header = new HeaderPage(page);
         await header.goto();
     });
@@ -19,6 +22,10 @@ test.describe('Header', () => {
             await expect(header.brandIcon).toBeVisible();
         });
 
+        test('brand link points to the top of the page', async () => {
+            await expect(header.brand).toHaveAttribute('href', '#');
+        });
+
         test('shows the call to action with the correct label', async () => {
             await expect(header.ctaButton).toBeVisible();
             await expect(header.ctaButton).toHaveText('Add to browser');
@@ -26,7 +33,7 @@ test.describe('Header', () => {
     });
 
     test.describe('desktop navigation', () => {
-        test.use({ viewport: { width: 1280, height: 720 } });
+        test.use({viewport: {width: 1280, height: 720}});
 
         test('shows three navigation links in order', async () => {
             await expect(header.navLinks).toHaveCount(3);
@@ -39,28 +46,38 @@ test.describe('Header', () => {
             await expect(header.faqLink).toHaveAttribute('href', '#faq');
         });
 
-        test('every navigation target exists on the page', async ({ page }) => {
+        test('every navigation target exists on the page', async ({page}) => {
             // Fails if a link points to a section that was renamed or removed
             for (const id of ['features', 'how', 'faq']) {
                 await expect(page.locator(`#${id}`)).toBeAttached();
             }
         });
 
-        test('clicking FAQ scrolls to the FAQ section', async ({ page }) => {
+        test('clicking FAQ scrolls to the FAQ section', async ({page}) => {
+            const faq = page.locator('section#faq');
+            const scrollBefore = await header.scrollY();
+
             await header.faqLink.click();
 
             await expect(page).toHaveURL(/#faq$/);
-            await expect(page.locator('section#faq')).toBeInViewport();
+
+            await expect.poll(() => header.scrollY()).not.toBe(scrollBefore);
+            await expect(faq).toBeInViewport({ratio: 0.1});
         });
 
         test('navigation links change color on hover', async () => {
+            const before = await computedStyle(header.featuresLink, 'color');
+
             await header.featuresLink.hover();
-            await expect(header.featuresLink).toHaveClass(/hover:text-foreground/);
+
+            await expect
+                .poll(() => computedStyle(header.featuresLink, 'color'))
+                .not.toBe(before);
         });
     });
 
     test.describe('mobile layout', () => {
-        test.use({ viewport: { width: 390, height: 844 } });
+        test.use({viewport: {width: 390, height: 844}});
 
         test('hides the navigation links', async () => {
             await expect(header.nav).toBeHidden();
@@ -71,7 +88,7 @@ test.describe('Header', () => {
             await expect(header.ctaButton).toBeVisible();
         });
 
-        test('call to action still navigates to the install section', async ({ page }) => {
+        test('call to action still navigates to the install section', async ({page}) => {
             await header.ctaButton.click();
 
             await expect(page).toHaveURL(/#install$/);
@@ -81,8 +98,8 @@ test.describe('Header', () => {
 
     test.describe('brand link', () => {
         test('returns the user to the top of the page', async () => {
-            await header.scrollDown();
-            expect(await header.scrollY()).toBeGreaterThan(0);
+            await header.scrollToBottom();
+            await expect.poll(() => header.scrollY()).toBeGreaterThan(0);
 
             await header.brand.click();
 
@@ -95,7 +112,7 @@ test.describe('Header', () => {
             await expect(header.ctaButton).toHaveAttribute('href', '#install');
         });
 
-        test('clicking it scrolls to the install section', async ({ page }) => {
+        test('clicking it scrolls to the install section', async ({page}) => {
             await header.ctaButton.click();
 
             await expect(page).toHaveURL(/#install$/);
@@ -103,15 +120,22 @@ test.describe('Header', () => {
         });
 
         test('dims on hover', async () => {
+            const before = await computedStyle(header.ctaButton, 'opacity');
+
             await header.ctaButton.hover();
-            await expect(header.ctaButton).toHaveClass(/hover:opacity-90/);
+
+            await expect
+                .poll(() => computedStyle(header.ctaButton, 'opacity'))
+                .not.toBe(before);
         });
     });
 
     test.describe('keyboard navigation', () => {
-        test.use({ viewport: { width: 1280, height: 720 } });
+        test.use({viewport: {width: 1280, height: 720}});
 
-        test('tab order moves brand, then nav links, then call to action', async ({ page }) => {
+        test('tab order moves brand, then nav links, then call to action', async ({page, browserName}) => {
+            test.skip(browserName === 'webkit', 'WebKit does not Tab to links by default');
+
             await header.brand.focus();
             await expect(header.brand).toBeFocused();
 
@@ -128,7 +152,14 @@ test.describe('Header', () => {
             await expect(header.ctaButton).toBeFocused();
         });
 
-        test('Enter on a navigation link scrolls to its section', async ({ page }) => {
+        test('nav links can receive keyboard focus', async () => {
+            for (const link of [header.featuresLink, header.howLink, header.faqLink, header.ctaButton]) {
+                await link.focus();
+                await expect(link).toBeFocused();
+            }
+        });
+
+        test('Enter on a navigation link scrolls to its section', async ({page}) => {
             await header.faqLink.focus();
             await page.keyboard.press('Enter');
 
@@ -137,7 +168,7 @@ test.describe('Header', () => {
     });
 
     test.describe('layout', () => {
-        test.use({ viewport: { width: 1280, height: 720 } });
+        test.use({viewport: {width: 1280, height: 720}});
 
         test('brand and call to action are vertically centered on the same line', async () => {
             const brandBox = await header.brand.boundingBox();

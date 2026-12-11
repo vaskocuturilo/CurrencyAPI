@@ -1,4 +1,4 @@
-import {Locator, Page} from "@playwright/test";
+import {Locator, Page} from '@playwright/test';
 
 export class HeaderPage {
     readonly page: Page;
@@ -12,8 +12,9 @@ export class HeaderPage {
     readonly faqLink: Locator;
     readonly ctaButton: Locator;
 
-
     constructor(page: Page) {
+        this.page = page;
+
         this.header = page.locator('header');
         this.brand = this.header.getByRole('link', {name: 'Currency Converter', exact: true});
         this.brandIcon = this.brand.locator('svg.lucide-arrow-right-left');
@@ -31,8 +32,8 @@ export class HeaderPage {
         await this.page.goto('/');
     }
 
-    async scrollDown(pixels = 2000) {
-        await this.page.evaluate((y) => window.scrollTo(0, y), pixels);
+    async scrollToBottom() {
+        await this.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     }
 
     async scrollY(): Promise<number> {
