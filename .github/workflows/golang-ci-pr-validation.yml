@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  unit-tests:
 
     runs-on: ubuntu-latest
     defaults:
@@ -70,3 +70,54 @@ jobs:
         with:
           name: Go-results-${{ matrix.go-version }}
           path: TestResults-${{ matrix.go-version }}.json
+
+  playwright:
+    name: Playwright UI/API tests 👔
+    needs: unit-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+      BASE_URL: ${{ vars.BASE_URL || 'http://localhost:8080' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node ｡🇯‌🇸‌
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            tests/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install frontend dependencies 💻
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: Install test dependencies 💻
+        working-directory: ./tests
+        run: npm ci
+
+      - name: Install Playwright 🎭 and Browsers 👨‍💻
+        working-directory: ./tests
+        run: npx playwright install --with-deps
+
+      - name: Run frontend property 🌍
+        working-directory: ./frontend
+        run: npm run dev
+
+      - name: Run Playwright tests 🌍
+        working-directory: ./tests
+        run: npx playwright test
+
+      - name: Upload Playwright report 🧐
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: tests/playwright-report/
+          retention-days: 30
+          if-no-files-found: ignore
