@@ -1,4 +1,4 @@
-name: Golang CI - PR Validation 👔
+name: CI PR Validation 👔
 
 on:
   pull_request:
@@ -78,7 +78,7 @@ jobs:
     timeout-minutes: 30
     env:
       CI: true
-      BASE_URL: ${{ vars.BASE_URL || 'http://localhost:8080' }}
+      BASE_URL: ${{ vars.BASE_URL || 'http://localhost:80' }}
 
     steps:
       - name: Checkout repository
