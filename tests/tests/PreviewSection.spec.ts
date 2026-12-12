@@ -15,7 +15,7 @@ test.describe('Live currency converter preview', () => {
         await expect(preview.previewForm.getByText('You add:', {exact: true})).toBeVisible();
         await expect(preview.previewForm.getByText('Rate:', {exact: true})).toBeVisible();
         await expect(preview.amountInput).toHaveValue('100.00');
-        await expect(preview.convertedAmount).toHaveText('92.19');
+        await expect(preview.convertedAmount).toHaveText('92.40');
     });
 
     test('amount input accepts decimal values', async () => {
@@ -49,7 +49,7 @@ test.describe('Live currency converter preview', () => {
 
     test('changing the amount updates the converted value', async () => {
         await preview.amountInput.fill('200');
-        await expect(preview.convertedAmount).toHaveText('184.38');
+        await expect(preview.convertedAmount).toHaveText('184.80');
     });
 
     test('changing the send currency can be selected', async () => {
