@@ -3,13 +3,13 @@ FROM golang:1.26-alpine3.24 AS builder
 
 WORKDIR /app
 
-COPY go.mod ./
+COPY go.mod go.sum ./
 RUN go mod download
 
-COPY .. .
+COPY . .
 
 # Build fully static binary with CGO disabled
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o main .
+RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o main ./cmd/
 
 ## Package stage
 FROM alpine:3.23.3
