@@ -120,23 +120,42 @@ function CurrencyTicker() {
     );
 }
 
+function getFallbackRate(fromCurrency, toCurrency) {
+    if (fromCurrency === toCurrency) return 1;
+    const fromRate = fallbackRatesFromEUR[fromCurrency] ?? 1;
+    const toRate = fallbackRatesFromEUR[toCurrency] ?? 1;
+    return toRate / fromRate;
+}
+
 function HeroPreviewCard() {
     const [amount, setAmount] = useState("100.00");
     const [fromCurrency, setFromCurrency] = useState("USD");
     const [toCurrency, setToCurrency] = useState("EUR");
     const [rotation, setRotation] = useState(0);
-    const [ratesFromEUR, setRatesFromEUR] = useState(fallbackRatesFromEUR);
-    const [isLive, setIsLive] = useState(false);
+    const [exchangeRate, setExchangeRate] = useState(() => getFallbackRate("USD", "EUR"));
+    const [rateSource, setRateSource] = useState("loading"); // "loading" | "live" | "fallback"
 
     useEffect(() => {
-        let active = true;
+        if (fromCurrency === toCurrency) {
+            setExchangeRate(1);
+            setRateSource("live");
+            return;
+        }
 
-        fetch(CURRENCIES_ENDPOINT)
-            .then((res) => (res.ok ? res.json() : Promise.reject()))
+        const controller = new AbortController();
+        setRateSource("loading");
+
+        fetch(CURRENCIES_ENDPOINT, {
+            signal: controller.signal,
+            cache: "no-store",
+        })
+            .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
             .then((rows) => {
-                if (!active || !Array.isArray(rows)) return;
+                if (!Array.isArray(rows)) {
+                    throw new Error("Invalid rates payload");
+                }
 
-                const nextRates = {EUR: 1};
+                const liveRatesFromEUR = {EUR: 1};
                 for (const item of rows) {
                     if (
                         item &&
@@ -146,32 +165,35 @@ function HeroPreviewCard() {
                         item.rate > 0
                     ) {
                         const base = typeof item.base === "string" ? item.base.toUpperCase() : "EUR";
-                        // Normalize to EUR if the endpoint ever returns a different base
                         if (base === "EUR") {
-                            nextRates[item.quote.toUpperCase()] = item.rate;
+                            liveRatesFromEUR[item.quote.toUpperCase()] = item.rate;
                         }
                     }
                 }
 
-                if (Object.keys(nextRates).length > 1) {
-                    setRatesFromEUR((prev) => ({...prev, ...nextRates}));
-                    setIsLive(true);
+                const fromRate = liveRatesFromEUR[fromCurrency];
+                const toRate = liveRatesFromEUR[toCurrency];
+
+                if (typeof fromRate === "number" && typeof toRate === "number") {
+                    setExchangeRate(toRate / fromRate);
+                    setRateSource("live");
+                } else {
+                    setExchangeRate(getFallbackRate(fromCurrency, toCurrency));
+                    setRateSource("fallback");
                 }
             })
-            .catch(() => {
-                // Keep built-in fallback rates if offline or request fails
+            .catch((err) => {
+                if (err?.name === "AbortError") return;
+                setExchangeRate(getFallbackRate(fromCurrency, toCurrency));
+                setRateSource("fallback");
             });
 
         return () => {
-            active = false;
+            controller.abort();
         };
-    }, []);
+    }, [fromCurrency, toCurrency]);
 
     const numericAmount = Number.parseFloat(amount.replace(",", "."));
-    const fromRate = ratesFromEUR[fromCurrency] ?? 1;
-    const toRate = ratesFromEUR[toCurrency] ?? 1;
-    const exchangeRate = toRate / fromRate;
-
     const isZeroDecimal = toCurrency === "JPY" || toCurrency === "KRW";
     const convertedDisplay =
         !Number.isNaN(numericAmount) && numericAmount >= 0
@@ -193,6 +215,20 @@ function HeroPreviewCard() {
             setAmount(val);
         }
     };
+
+    const statusLabel =
+        rateSource === "live"
+            ? "Live rate"
+            : rateSource === "loading"
+                ? "Checking..."
+                : "Fallback rate";
+
+    const statusDotClass =
+        rateSource === "live"
+            ? "bg-emerald-400"
+            : rateSource === "loading"
+                ? "bg-amber-400 animate-pulse"
+                : "bg-[var(--brass)]";
 
     return (
         <div
@@ -295,12 +331,8 @@ function HeroPreviewCard() {
                     1 {fromCurrency} = {exchangeRate.toFixed(4)} {toCurrency}
                 </span>
                 <span className="flex items-center gap-1.5 text-[var(--paper)]/50">
-                    <span
-                        className={`size-1.5 rounded-full ${
-                            isLive ? "bg-emerald-400" : "bg-[var(--brass)]"
-                        }`}
-                    />
-                    {isLive ? "Live rate" : "Market rate"}
+                    <span className={`size-1.5 rounded-full ${statusDotClass}`}/>
+                    {statusLabel}
                 </span>
             </div>
             <CurrencyTicker/>
