@@ -29,7 +29,7 @@ export class PreviewSection {
         this.convertedAmount = this.previewForm.locator('span.truncate');
         this.swapButton = this.previewForm.getByRole('button', { name: 'Swap currencies' });
         this.rateLine = this.previewForm.getByText('1 USD = 0.9240 EUR', { exact: true });
-        this.liveRateIndicator = this.previewForm.getByText('Market rate', { exact: true });
+        this.liveRateIndicator = this.previewForm.getByText('Fallback rate', { exact: true });
         this.ticker = this.previewForm.locator('.animate-ticker');
     }
 
