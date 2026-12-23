@@ -10,6 +10,8 @@ export class HeaderPage {
     readonly featuresLink: Locator;
     readonly howLink: Locator;
     readonly faqLink: Locator;
+    readonly githubLink: Locator;
+    readonly ratesOnlineLink: Locator;
     readonly ctaButton: Locator;
 
     constructor(page: Page) {
@@ -24,6 +26,8 @@ export class HeaderPage {
         this.featuresLink = this.nav.getByRole('link', {name: 'Features', exact: true});
         this.howLink = this.nav.getByRole('link', {name: 'How it works', exact: true});
         this.faqLink = this.nav.getByRole('link', {name: 'FAQ', exact: true});
+        this.githubLink = this.nav.getByRole('link', {name: 'GitHub', exact: true});
+        this.ratesOnlineLink = this.page.getByRole('link', {name: 'Rates Online', exact: true});
 
         this.ctaButton = this.header.getByRole('link', {name: 'Add to browser', exact: true});
     }
