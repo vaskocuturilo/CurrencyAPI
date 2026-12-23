@@ -36,19 +36,19 @@ test.describe('Header', () => {
         test.use({viewport: {width: 1280, height: 720}});
 
         test('shows three navigation links in order', async () => {
-            await expect(header.navLinks).toHaveCount(3);
-            await expect(header.navLinks).toHaveText(['Features', 'How it works', 'FAQ']);
+            await expect(header.navLinks).toHaveCount(4);
+            await expect(header.navLinks).toHaveText(['Features', 'How it works', 'FAQ', 'GitHub']);
         });
 
         test('each navigation link points to its section', async () => {
             await expect(header.featuresLink).toHaveAttribute('href', '#features');
             await expect(header.howLink).toHaveAttribute('href', '#how');
             await expect(header.faqLink).toHaveAttribute('href', '#faq');
+            await expect(header.githubLink).toHaveAttribute('href', '#github');
         });
 
         test('every navigation target exists on the page', async ({page}) => {
-            // Fails if a link points to a section that was renamed or removed
-            for (const id of ['features', 'how', 'faq']) {
+            for (const id of ['features', 'how', 'faq', 'github']) {
                 await expect(page.locator(`#${id}`)).toBeAttached();
             }
         });
@@ -149,6 +149,9 @@ test.describe('Header', () => {
             await expect(header.faqLink).toBeFocused();
 
             await page.keyboard.press('Tab');
+            await expect(header.githubLink).toBeFocused();
+
+            await page.keyboard.press('Tab');
             await expect(header.ctaButton).toBeFocused();
         });
 
@@ -165,6 +168,43 @@ test.describe('Header', () => {
 
             await expect(page).toHaveURL(/#faq$/);
         });
+    });
+
+    test('is visible with the correct label', async () => {
+        await expect(header.ratesOnlineLink).toBeVisible();
+        await expect(header.ratesOnlineLink).toHaveText('Rates Online');
+    });
+
+    test('points to the rates page', async () => {
+        await expect(header.ratesOnlineLink).toHaveAttribute('href', '/rates/');
+    });
+
+    test('is styled as an outlined pill button', async () => {
+        await expect(header.ratesOnlineLink).toHaveClass(/rounded-full/);
+        await expect(header.ratesOnlineLink).toHaveClass(/border-border/);
+        await expect(header.ratesOnlineLink).toHaveClass(/bg-card/);
+    });
+
+    test('changes background on hover', async () => {
+        const before = await header.ratesOnlineLink.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+        await header.ratesOnlineLink.hover();
+
+        await expect
+            .poll(() => header.ratesOnlineLink.evaluate((el) => getComputedStyle(el).backgroundColor))
+            .not.toBe(before);
+    });
+
+    test('navigates to the rates page', async ({page}) => {
+        await header.ratesOnlineLink.click();
+
+        await expect(page).toHaveURL(/\/rates\/?$/);
+    });
+
+    test('rates page loads without a server error', async ({page}) => {
+        const response = await page.request.get('/rates/');
+
+        expect(response.status()).toBeLessThan(400);
     });
 
     test.describe('layout', () => {
