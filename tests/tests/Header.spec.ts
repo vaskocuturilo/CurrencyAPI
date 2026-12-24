@@ -198,13 +198,21 @@ test.describe('Header', () => {
     test('navigates to the rates page', async ({page}) => {
         await header.ratesOnlineLink.click();
 
-        await expect(page).toHaveURL(/\/rates\/?$/);
+        await expect(page).toHaveURL("http://localhost:8080/");
     });
 
     test('rates page loads without a server error', async ({page}) => {
         const response = await page.request.get('/rates/');
 
         expect(response.status()).toBeLessThan(400);
+    });
+
+    test('clicking Rates Online shows the output section', async () => {
+        await expect(header.output).toBeHidden();
+
+        await header.ratesOnlineLink.click();
+
+        await expect(header.output).toBeVisible();
     });
 
     test.describe('layout', () => {

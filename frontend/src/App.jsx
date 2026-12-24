@@ -1,4 +1,4 @@
-import {useState, useEffect} from "react";
+import {useState, useEffect, useRef} from "react";
 import {ArrowRightLeft, ArrowDownUp, Globe, Radar, Zap, ShieldCheck, ChevronDown} from "lucide-react";
 import CookieConsentModal from "./components/CookieConsentModal.jsx";
 
@@ -139,14 +139,10 @@ function HeroPreviewCard() {
 
     useEffect(() => {
         if (fromCurrency === toCurrency) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setExchangeRate(1);
-            setRateSource("live");
             return;
         }
 
         const controller = new AbortController();
-        setRateSource("loading");
 
         fetch(CURRENCIES_ENDPOINT, {
             signal: controller.signal,
@@ -196,11 +192,14 @@ function HeroPreviewCard() {
         };
     }, [fromCurrency, toCurrency]);
 
+    const effectiveExchangeRate = fromCurrency === toCurrency ? 1 : exchangeRate;
+    const effectiveRateSource = fromCurrency === toCurrency ? "live" : rateSource;
+
     const numericAmount = Number.parseFloat(amount.replace(",", "."));
     const isZeroDecimal = toCurrency === "JPY" || toCurrency === "KRW";
     const convertedDisplay =
         !Number.isNaN(numericAmount) && numericAmount >= 0
-            ? (numericAmount * exchangeRate).toLocaleString("en-US", {
+            ? (numericAmount * effectiveExchangeRate).toLocaleString("en-US", {
                 minimumFractionDigits: isZeroDecimal ? 0 : 2,
                 maximumFractionDigits: isZeroDecimal ? 0 : 2,
             })
@@ -220,16 +219,16 @@ function HeroPreviewCard() {
     };
 
     const statusLabel =
-        rateSource === "live"
+        effectiveRateSource === "live"
             ? "Live rate"
-            : rateSource === "loading"
+            : effectiveRateSource === "loading"
                 ? "Checking..."
                 : "Fallback rate";
 
     const statusDotClass =
-        rateSource === "live"
+        effectiveRateSource === "live"
             ? "bg-emerald-400"
-            : rateSource === "loading"
+            : effectiveRateSource === "loading"
                 ? "bg-amber-400 animate-pulse"
                 : "bg-[var(--brass)]";
 
@@ -273,7 +272,11 @@ function HeroPreviewCard() {
                     <select
                         aria-label="From currency"
                         value={fromCurrency}
-                        onChange={(e) => setFromCurrency(e.target.value)}
+                        onChange={(e) => {
+                            const nextFrom = e.target.value;
+                            if (nextFrom !== toCurrency) setRateSource("loading");
+                            setFromCurrency(nextFrom);
+                        }}
                         className="shrink-0 cursor-pointer rounded-full bg-[var(--paper)] px-3 py-1 text-sm font-semibold tracking-widest text-[var(--ink)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--brass)]"
                         style={{fontFamily: "var(--font-mono)"}}
                     >
@@ -313,7 +316,11 @@ function HeroPreviewCard() {
                     <select
                         aria-label="To currency"
                         value={toCurrency}
-                        onChange={(e) => setToCurrency(e.target.value)}
+                        onChange={(e) => {
+                            const nextTo = e.target.value;
+                            if (nextTo !== fromCurrency) setRateSource("loading");
+                            setToCurrency(nextTo);
+                        }}
                         className="shrink-0 cursor-pointer rounded-full bg-[var(--paper)] px-3 py-1 text-sm font-semibold tracking-widest text-[var(--ink)] focus:outline-2 focus:outline-offset-2 focus:outline-[var(--brass)]"
                         style={{fontFamily: "var(--font-mono)"}}
                     >
@@ -331,7 +338,7 @@ function HeroPreviewCard() {
                 style={{fontFamily: "var(--font-mono)"}}
             >
                 <span>
-                    1 {fromCurrency} = {exchangeRate.toFixed(4)} {toCurrency}
+                    1 {fromCurrency} = {effectiveExchangeRate.toFixed(4)} {toCurrency}
                 </span>
                 <span className="flex items-center gap-1.5 text-[var(--paper)]/50">
                     <span className={`size-1.5 rounded-full ${statusDotClass}`}/>
@@ -345,6 +352,10 @@ function HeroPreviewCard() {
 
 export function App() {
     const [ghStars, setGhStars] = useState(GITHUB_FALLBACK_STARS);
+    const [showRatesOnline, setShowRatesOnline] = useState(false);
+    const [ratesStatus, setRatesStatus] = useState("idle"); // "idle" | "loading" | "success" | "error"
+    const [ratesCode, setRatesCode] = useState("");
+    const ratesAbortRef = useRef(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -364,6 +375,61 @@ export function App() {
 
         return () => controller.abort();
     }, []);
+
+    useEffect(() => {
+        return () => {
+            ratesAbortRef.current?.abort();
+        };
+    }, []);
+
+    const handleRatesOnlineClick = async (e) => {
+        e.preventDefault();
+
+        if (showRatesOnline) {
+            ratesAbortRef.current?.abort();
+            setShowRatesOnline(false);
+            return;
+        }
+
+        ratesAbortRef.current?.abort();
+        const controller = new AbortController();
+        ratesAbortRef.current = controller;
+
+        setShowRatesOnline(true);
+        setRatesStatus("loading");
+        setRatesCode(`/* ${CURRENCIES_ENDPOINT} */\nLoading...`);
+
+        try {
+            const res = await fetch(CURRENCIES_ENDPOINT, {
+                signal: controller.signal,
+                cache: "no-store",
+            });
+
+            if (!res.ok) {
+                throw new Error(`HTTP ${res.status} ${res.statusText}`.trim());
+            }
+
+            const data = await res.json();
+            const formatted = JSON.stringify(data, null, 2);
+            setRatesCode(`/* ${CURRENCIES_ENDPOINT} */\n${formatted}`);
+            setRatesStatus("success");
+        } catch (err) {
+            if (err?.name === "AbortError") return;
+
+            const errorPayload = JSON.stringify(
+                {
+                    error: "Failed to load rates",
+                    endpoint: CURRENCIES_ENDPOINT,
+                    message: err instanceof Error ? err.message : String(err),
+                },
+                null,
+                2
+            );
+            setRatesCode(`/* ${CURRENCIES_ENDPOINT} */\n${errorPayload}`);
+            setRatesStatus("error");
+        }
+    };
+
     return (
         <div className="min-h-screen font-sans">
             <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
@@ -533,11 +599,35 @@ export function App() {
                         </a>
                         <a
                             href="/rates/"
+                            onClick={handleRatesOnlineClick}
+                            aria-expanded={showRatesOnline}
+                            aria-controls="rates-online-output"
                             className="inline-flex items-center rounded-full border border-border bg-card px-5 py-2.5 font-display text-sm font-semibold text-foreground shadow-2xs transition hover:bg-secondary"
                         >
                             Rates Online
                         </a>
                     </div>
+
+                    {showRatesOnline && (
+                        <div id="rates-online-output" className="mt-6 text-left">
+                            <pre
+                                className={`max-h-96 overflow-auto rounded-2xl border p-5 text-xs leading-relaxed shadow-soft ${
+                                    ratesStatus === "error"
+                                        ? "border-red-500/40 bg-slate-950 text-red-300"
+                                        : "border-border bg-slate-950 text-slate-100"
+                                }`}
+                                style={{fontFamily: "var(--font-mono)"}}
+                            >
+                                <code
+                                    className="language-json hljs"
+                                    data-full-path="/api/v1/currencies"
+                                    data-highlighted="yes"
+                                >
+                                    {ratesCode}
+                                </code>
+                            </pre>
+                        </div>
+                    )}
                 </section>
 
                 <section id="install" className="mx-auto max-w-6xl px-6 pb-20">
