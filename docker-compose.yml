@@ -58,6 +58,24 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 
+  frontend:
+    hostname: frontend-currency-converter
+    container_name: frontend-currency-converter
+    image: frontend-currency-converter
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    expose:
+      - "8080"
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/" ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    networks:
+      - app-network
+
   redis:
     image: redis:8-alpine3.23
     container_name: redis
@@ -192,24 +210,6 @@ services:
         condition: service_started
       alloy:
         condition: service_started
-    networks:
-      - app-network
-
-  frontend:
-    hostname: frontend-currency-converter
-    container_name: frontend-currency-converter
-    image: frontend-currency-converter
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    expose:
-      - "8080"
-    healthcheck:
-      test: [ "CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/" ]
-      interval: 10s
-      timeout: 3s
-      retries: 5
-      start_period: 5s
     networks:
       - app-network
 
