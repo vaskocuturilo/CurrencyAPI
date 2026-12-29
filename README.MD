@@ -31,7 +31,9 @@ Currency API is a free, open-source exchange-rate API covering 217 currencies fr
 
 ## Deployment
 
-The public API runs at https://www.api.openrates.dev/. If you prefer to host your own instance, you can run the Currency API with Docker.
+The web version appears at https://openrates.dev/
+
+The public API runs at https://www.api.openrates.dev/. 
 
 ## How it looks:
 
@@ -46,6 +48,9 @@ This is a temp solution before:
 Afterward, it will be:
 
 ![](https://i.postimg.cc/fRz1RgQf/Screenshot-at-Dec-29-14-28-26.png)
+
+
+If you prefer to host your own instance, you can run the Currency API with Docker.
 
 ## Using Docker
 
