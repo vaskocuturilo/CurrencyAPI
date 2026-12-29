@@ -1,0 +1,51 @@
+name: Update README Countdown
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update countdown
+        run: |
+          python3 - <<'EOF'
+          from datetime import date
+          from pathlib import Path
+
+          target = date(2027, 2, 1)
+          today = date.today()
+          days = (target - today).days
+
+          if days > 0:
+              line = f"⏳ **{days} day{'s' if days != 1 else ''}** left until Feb 1, 2027"
+          elif days == 0:
+              line = "🎉 Today is Feb 1, 2027!"
+          else:
+              line = "✅ Feb 1, 2027 has passed."
+
+          readme_path = Path("README.md")
+          text = readme_path.read_text(encoding="utf-8")
+          start, end = "<!-- COUNTDOWN:START -->", "<!-- COUNTDOWN:END -->"
+          i, j = text.find(start), text.find(end)
+          if i != -1 and j != -1:
+              new_text = text[: i + len(start)] + f"\n{line}\n" + text[j:]
+              readme_path.write_text(new_text, encoding="utf-8")
+          EOF
+
+      - name: Commit if changed
+        run: |
+          if ! git diff --quiet README.md; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add README.md
+            git commit -m "chore: update README countdown"
+            git push
+          fi
