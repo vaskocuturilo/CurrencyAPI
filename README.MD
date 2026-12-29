@@ -37,7 +37,7 @@ The public API runs at https://www.api.openrates.dev/.
 
 ## How it looks:
 
-This is a temp solution before:
+This is a temp view before:
 
 <!-- COUNTDOWN:START -->
 ⏳ **34 days** left until Feb 1, 2027
@@ -45,7 +45,7 @@ This is a temp solution before:
 
 ![](https://i.postimg.cc/mr24KgrH/Screenshot-at-Dec-29-14-25-41.png)
 
-Afterward, it will be:
+Afterward, it will look like:
 
 ![](https://i.postimg.cc/fRz1RgQf/Screenshot-at-Dec-29-14-28-26.png)
 
