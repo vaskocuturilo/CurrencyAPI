@@ -198,7 +198,7 @@ test.describe('Header', () => {
     test('navigates to the rates page', async ({page}) => {
         await header.ratesOnlineLink.click();
 
-        await expect(page).toHaveURL("http://localhost:8080/");
+        await expect(page).toHaveURL('/');
     });
 
     test('rates page loads without a server error', async ({page}) => {

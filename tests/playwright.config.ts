@@ -4,6 +4,8 @@ import {defineConfig, devices} from '@playwright/test';
 import path from 'node:path';
 
 const BASE_URL = process.env.BASE_URL ?? 'http://localhost:8080';
+const API_BASE_URL = process.env.API_BASE_URL ?? 'http://localhost/api/v1';
+const SKIP_WEBSERVER = process.env.SKIP_WEBSERVER === 'true';
 
 export default defineConfig({
     testDir: './tests',
@@ -22,15 +24,34 @@ export default defineConfig({
         trace: 'on-first-retry',
     },
     projects: [
-        {name: 'chromium', use: {...devices['Desktop Chrome']}},
-        {name: 'firefox', use: {...devices['Desktop Firefox']}},
-        {name: 'webkit', use: {...devices['Desktop Safari']}},
+        {
+            name: 'api',
+            testMatch: /Currencies\.spec\.ts/,
+            use: {baseURL: API_BASE_URL},
+        },
+        {
+            name: 'chromium',
+            testIgnore: /Currencies\.spec\.ts/,
+            use: {...devices['Desktop Chrome']},
+        },
+        {
+            name: 'firefox',
+            testIgnore: /Currencies\.spec\.ts/,
+            use: {...devices['Desktop Firefox']},
+        },
+        {
+            name: 'webkit',
+            testIgnore: /Currencies\.spec\.ts/,
+            use: {...devices['Desktop Safari']},
+        },
     ],
-    webServer: {
-        command: 'npm run dev -- --port 8080 --strictPort',
-        cwd: path.join(__dirname, '../frontend'),
-        url: BASE_URL,
-        reuseExistingServer: !process.env.CI,
-        timeout: 120_000,
-    },
+    webServer: SKIP_WEBSERVER
+        ? undefined
+        : {
+              command: 'npm run dev -- --port 8080 --strictPort',
+              cwd: path.join(__dirname, '../frontend'),
+              url: BASE_URL,
+              reuseExistingServer: !process.env.CI,
+              timeout: 120_000,
+          },
 });

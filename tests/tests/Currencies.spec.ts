@@ -1,7 +1,5 @@
 import {expect, test} from "@playwright/test";
 
-const API_BASE = process.env.API_BASE_URL ?? 'http://localhost/api/v1';
-
 interface Rate {
     date: string;
     base: string;
@@ -21,9 +19,7 @@ const isRate = (value: unknown): value is Rate => {
     );
 };
 
-test.describe.skip('Currencies API', () => {
-    test.use({baseURL: API_BASE});
-
+test.describe('Currencies API', () => {
     test.describe('GET /currencies?scope=EUR', () => {
         test('returns 200 with JSON', async ({request}) => {
             const response = await request.get('/currencies?scope=EUR');

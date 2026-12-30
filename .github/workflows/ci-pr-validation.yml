@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+  workflow_call:
   workflow_dispatch:
 
 jobs:
@@ -16,7 +17,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18-alpine3.24
         ports:
           - 5432:5432
         env:
@@ -44,9 +45,12 @@ jobs:
           go-version: ${{ matrix.go-version }}
 
       - name: 🚀 Wait for Postgres to be ready
+        env:
+          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
         run: |
           for i in {1..30}; do
-            if pg_isready -h 127.0.0.1 -p 5432 -U postgres; then
+            if pg_isready -h 127.0.0.1 -p 5432 -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-postgres}"; then
               echo "Postgres is up!";
               break;
             fi
@@ -71,9 +75,36 @@ jobs:
           name: Go-results-${{ matrix.go-version }}
           path: TestResults-${{ matrix.go-version }}.json
 
+  frontend-checks:
+    name: Frontend lint & build ✨
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Set up Node ｡🇯‌🇸‌
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies 💻
+        run: npm ci
+
+      - name: Lint frontend 🧹
+        run: npm run lint
+
+      - name: Build frontend 🏗️
+        run: npm run build
+
   playwright:
-    name: Playwright UI/API tests 👔
-    needs: unit-tests
+    name: Playwright UI tests 👔
+    needs: [ unit-tests, frontend-checks ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -105,12 +136,12 @@ jobs:
         working-directory: ./tests
         run: npx playwright install --with-deps
 
-      - name: Run Playwright tests 🌍
+      - name: Run Playwright UI tests 🌍
         working-directory: ./tests
-        run: npx playwright test
+        run: npx playwright test --project=chromium --project=firefox --project=webkit
 
       - name: Upload Playwright report 🧐
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6.0.0
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
