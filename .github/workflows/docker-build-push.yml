@@ -1,25 +1,32 @@
-name: 🧬 CI - Build & Push Image on Merge
+name: 🧬 CI - Build, Test & Push Image
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+concurrency:
+  group: docker-release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   DOCKER_IMAGE_NAME: currency-service
   DOCKERFILE_PATH: ./backend/Dockerfile
-  BUILD_CONTEXT: .
 
 jobs:
-  build_and_push:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
+  verify:
+    name: Verify unit tests & frontend UI
+    uses: ./.github/workflows/ci-pr-validation.yml
+    secrets: inherit
 
-    strategy:
-      matrix:
-        go-version: [ '1.26.x' ]
+  build_and_push_candidate:
+    name: Build & push candidate image (:sha)
+    needs: verify
+    runs-on: ubuntu-latest
+    outputs:
+      image_ref: ${{ steps.meta.outputs.tags }}
+      image_tag: sha-${{ github.sha }}
 
     steps:
       - name: 📥 Checkout repository
@@ -28,28 +35,142 @@ jobs:
       - name: 📥 Set up QEMU
         uses: docker/setup-qemu-action@v4
 
-      - name: 📥 Setup Builds
+      - name: 📥 Setup Buildx
         uses: docker/setup-buildx-action@v4
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v2
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_ACCESS_TOKEN }}
 
-      - name: 🏷️ Generate tags and labels
+      - name: 🏷️ Generate candidate SHA tag
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.DOCKER_IMAGE_NAME }}
+          flavor: |
+            latest=false
           tags: |
-            type=sha,format=long
+            type=sha,format=long,prefix=sha-
 
-      - name: 📦 Build and push Docker image
+      - name: 📦 Build and push candidate Docker image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ${{ env.DOCKERFILE_PATH }}
           push: true
           platforms: linux/amd64,linux/arm64
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/currency-service:latest
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  docker_e2e:
+    name: Docker Compose E2E (API + UI)
+    needs: build_and_push_candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CI: true
+      API_IMAGE_REF: ${{ needs.build_and_push_candidate.outputs.image_ref }}
+      API_IMAGE_TAG: ${{ needs.build_and_push_candidate.outputs.image_tag }}
+      POSTGRES_USER: ci_user
+      POSTGRES_PASSWORD: ci_password
+      POSTGRES_DB: ci_currencies
+      REDIS_PASSWORD: ci_redis_password
+      SKIP_WEBSERVER: true
+      LIVE_API: true
+      BASE_URL: http://localhost
+      API_BASE_URL: http://localhost/api/v1
+
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v6.0.0
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_ACCESS_TOKEN }}
+
+      - name: 🐳 Start Compose stack with candidate image
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml \
+            up -d --build --wait postgres redis api frontend nginx
+
+      - name: 🩺 Wait for live API rates
+        run: |
+          curl -sf http://localhost/nginx-health >/dev/null
+          curl -sf http://localhost/backend/health >/dev/null
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost/api/v1/currencies | python3 -c "import json, sys; data = json.load(sys.stdin); assert isinstance(data, list) and len(data) > 0"; then
+              echo "API returned live currency rates."
+              exit 0
+            fi
+            echo "Waiting for live exchange rates (attempt ${i}/30)..."
+            sleep 2
+          done
+          echo "ERROR: API did not return non-empty currency rates in time."
+          exit 1
+
+      - name: Set up Node ｡🇯‌🇸‌
+        uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Install test dependencies 💻
+        working-directory: ./tests
+        run: npm ci
+
+      - name: Install Playwright 🎭 and Browsers 👨‍💻
+        working-directory: ./tests
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright API & UI tests against Docker stack 🌍
+        working-directory: ./tests
+        run: npx playwright test --project=api --project=chromium --project=firefox --project=webkit
+
+      - name: Dump Compose logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml ps
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail=200 postgres redis api frontend nginx
+
+      - name: Upload Playwright E2E report 🧐
+        uses: actions/upload-artifact@v6.0.0
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-docker-e2e-report
+          path: tests/playwright-report/
+          retention-days: 30
+          if-no-files-found: ignore
+
+      - name: 🧹 Tear down Compose stack
+        if: always()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v --remove-orphans
+
+  promote_latest:
+    name: Promote verified image to :latest
+    needs: [ build_and_push_candidate, docker_e2e ]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Setup Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_ACCESS_TOKEN }}
+
+      - name: 🚀 Promote verified candidate to :latest
+        env:
+          IMAGE_REF: ${{ needs.build_and_push_candidate.outputs.image_ref }}
+        run: |
+          IMAGE_REPO="${IMAGE_REF%:*}"
+          docker buildx imagetools create --tag "${IMAGE_REPO}:latest" "${IMAGE_REF}"

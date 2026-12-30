@@ -28,8 +28,13 @@ export class PreviewSection {
         this.toCurrency = this.previewForm.getByRole('combobox', { name: 'To currency' });
         this.convertedAmount = this.previewForm.locator('span.truncate');
         this.swapButton = this.previewForm.getByRole('button', { name: 'Swap currencies' });
-        this.rateLine = this.previewForm.getByText('1 USD = 0.9240 EUR', { exact: true });
-        this.liveRateIndicator = this.previewForm.getByText('Fallback rate', { exact: true });
+        const isLiveApi = process.env.LIVE_API === 'true';
+        this.rateLine = isLiveApi
+            ? this.previewForm.getByText(/^1 USD = \d+\.\d{4} EUR$/)
+            : this.previewForm.getByText('1 USD = 0.9240 EUR', { exact: true });
+        this.liveRateIndicator = isLiveApi
+            ? this.previewForm.getByText('Live rate', { exact: true })
+            : this.previewForm.getByText('Fallback rate', { exact: true });
         this.ticker = this.previewForm.locator('.animate-ticker');
     }
 
