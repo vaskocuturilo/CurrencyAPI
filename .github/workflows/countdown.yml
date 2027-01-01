@@ -8,44 +8,59 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: readme-countdown
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v6
 
-      - name: Update countdown
+      - name: Update countdown in README.MD
         run: |
           python3 - <<'EOF'
-          from datetime import date
+          import sys
+          from datetime import datetime, timezone
           from pathlib import Path
 
-          target = date(2027, 2, 1)
-          today = date.today()
+          target = datetime(2027, 2, 1, tzinfo=timezone.utc).date()
+          today = datetime.now(timezone.utc).date()
           days = (target - today).days
 
           if days > 0:
-              line = f"⏳ **{days} day{'s' if days != 1 else ''}** left until Feb 1, 2027"
+              label = "day" if days == 1 else "days"
+              line = f"⏳ **{days} {label}** left until Feb 1, 2027"
           elif days == 0:
               line = "🎉 Today is Feb 1, 2027!"
           else:
               line = "✅ Feb 1, 2027 has passed."
 
-          readme_path = Path("README.md")
+          readme_path = Path("README.MD")
+          if not readme_path.is_file():
+              print(f"ERROR: {readme_path} not found.", file=sys.stderr)
+              sys.exit(1)
+
           text = readme_path.read_text(encoding="utf-8")
           start, end = "<!-- COUNTDOWN:START -->", "<!-- COUNTDOWN:END -->"
           i, j = text.find(start), text.find(end)
-          if i != -1 and j != -1:
-              new_text = text[: i + len(start)] + f"\n{line}\n" + text[j:]
-              readme_path.write_text(new_text, encoding="utf-8")
+          if i == -1 or j == -1 or j < i:
+              print("ERROR: Countdown markers not found or out of order in README.MD.", file=sys.stderr)
+              sys.exit(1)
+
+          new_text = text[: i + len(start)] + f"\n{line}\n" + text[j:]
+          readme_path.write_text(new_text, encoding="utf-8")
+          print(f"Updated README.MD countdown: {line}")
           EOF
 
-      - name: Commit if changed
+      - name: Commit and push if changed
         run: |
-          if ! git diff --quiet README.md; then
+          if ! git diff --quiet -- README.MD; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add README.md
-            git commit -m "chore: update README countdown"
+            git add README.MD
+            git commit -m "chore: update README countdown [skip ci]"
             git push
           fi
