@@ -40,7 +40,7 @@ The public API runs at https://www.api.openrates.dev/.
 This is a temp view before:
 
 <!-- COUNTDOWN:START -->
-⏳ **34 days** left until Feb 1, 2027
+⏳ **31 days** left until Feb 1, 2027
 <!-- COUNTDOWN:END -->
 
 ![](https://i.postimg.cc/mr24KgrH/Screenshot-at-Dec-29-14-25-41.png)
